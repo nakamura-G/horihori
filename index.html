@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ほりほり深淵">
+<meta name="description" content="掘って、吸って、見つける。オフラインで遊べる地下発掘アクション『9999m ―ほりほり深淵―』">
+<meta name="theme-color" content="#17110d">
+<title>9999m ―ほりほり深淵―</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head><body>
+<canvas id="cv" aria-label="探検画面"></canvas>
+<div id="touch" hidden></div>
+<div id="hud" hidden>
+  <div id="h-left"><div id="h-depth"><b>0</b><i>m</i></div><div id="h-goal"></div></div>
+  <div id="h-mid"><div id="h-stab"><span>構造安定度</span><div class="bar"><i></i><u></u></div><b>100</b></div><div id="h-tidy"><span>この区画</span><div class="bar s"><i></i></div></div></div>
+  <div id="h-right"><div id="h-coin"><b>0</b><small></small></div><div id="h-rate"></div></div>
+  <button id="b-pause" class="hb" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+  <div id="slots"></div>
+  <button id="b-ret" class="hb"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span>帰還<br>長押し</span><em></em></button>
+  <button id="b-pil" class="hb"><canvas width="64" height="64"></canvas><span>支柱<b>4</b></span></button>
+  <button id="b-dash" class="hb">駆</button><button id="b-jump" class="hb">跳</button>
+  <div id="stM" class="stick"><i></i></div><div id="stA" class="stick"><i></i></div>
+  <div id="combo" hidden></div><div id="toast"></div><div id="card" hidden></div><div id="guide" hidden></div>
+</div>
+<div id="ui"></div>
+<div id="dlg" hidden></div>
+<div id="turn"><div><svg viewBox="0 0 64 64"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M10 46c4 8 14 12 24 10M34 50l2 6-6 4"/></svg><p>横向きにしてください</p><small>探検は横画面で遊びます</small></div></div>
+<div id="err" hidden></div>
+<span id="ver">Ver 0.1</span>
+<script>
+addEventListener('error',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.message||e.type)+(e.filename?' @'+e.filename.split('/').pop()+':'+e.lineno:'')});
+addEventListener('unhandledrejection',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.reason&&e.reason.message||e.reason)});
+</script>
+<script type="module" src="src/main.js"></script>
+<script>
+// 更新の受け取り：開き直すだけで新しい版になる。遊んでいる最中は読み込み直さない
+if('serviceWorker' in navigator){
+ var had=!!navigator.serviceWorker.controller,done=false;
+ navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!done&&document.body.dataset.at==='title'){done=true;location.reload()}});
+ addEventListener('load',function(){navigator.serviceWorker.register('service-worker.js',{updateViaCache:'none'}).then(function(r){r.update().catch(function(){});document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')r.update().catch(function(){})})}).catch(function(){})});
+}
+</script>
+</body></html>
