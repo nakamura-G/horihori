@@ -34,7 +34,7 @@
 <div id="dlg" hidden></div>
 <div id="turn"><div><svg viewBox="0 0 64 64"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M10 46c4 8 14 12 24 10M34 50l2 6-6 4"/></svg><p>横向きにしてください</p><small>発掘は横画面で遊びます</small></div></div>
 <div id="err" hidden></div>
-<span id="ver">Ver 0.2</span>
+<span id="ver">Ver 0.21</span>
 <script>
 addEventListener('error',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.message||e.type)+(e.filename?' @'+e.filename.split('/').pop()+':'+e.lineno:'')});
 addEventListener('unhandledrejection',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.reason&&e.reason.message||e.reason)});

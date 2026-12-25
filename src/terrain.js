@@ -146,7 +146,7 @@ function tutorialMap(m, rng) {
   f(6, 9, 12, 5, T.AIR, 1); f(18, 9, 8, 6, T.SOIL); f(26, 7, 13, 7, T.AIR, 1); f(28, 7, 9, 7, T.SAND); f(39, 9, 5, 6, T.SOIL); f(44, 8, 14, 6, T.AIR, 1); f(5, 14, 54, 3, T.SOIL); f(26, 6, 13, 1, T.ROCK); f(44, 7, 14, 1, T.ROCK); f(4, 14, 14, 1, T.BEDROCK);
   m.camps.push({ x: 9.5, y: 14, k: 0, on: true, used: true }); m.bottom = { x: 50, y: 14 };
   for (const [x, y, c] of [[20, 11, 0], [21, 12, 0], [23, 11, 0], [30, 12, 1], [33, 10, 1], [35, 12, 1], [41, 11, 2], [42, 12, 2]]) addItem(m, 'gem', x, y, 1, 1, { layer: 'topsoil', rar: 1, ref: c });
-  f(52, 10, 6, 4, T.SOIL); addItem(m, 'fossil', 53, 12, 2, 2, { layer: 'topsoil', rar: 1, ref: 'ammon' });
+  f(51, 8, 9, 9, T.BEDROCK); f(51, 12, 5, 2, T.SOIL); /* 上も下も回りこめない一本道 */ addItem(m, 'fossil', 53, 12, 2, 2, { layer: 'topsoil', rar: 1, ref: 'ammon' });
   finish(m); m.tutorial = true; return m;
 }
 
