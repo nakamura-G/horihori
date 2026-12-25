@@ -26,7 +26,7 @@ with sync_playwright() as p:
         want = {0: 0, 1: 0, 2: 1, 3: 0, 4: 2}[st]
         if not sel(want): up(1); tapb(f'#tools button:nth-child({want+1})'); down(1, 120, 300); move(1, 170, 300); down(2, 640, 300)
         # 段差で止まったら左スティックを上へはじいて跳ぶ
-        if k % 5 == 4: move(1, 160, 252); pg.wait_for_timeout(350); move(1, 170, 300)
+        if k % 5 == 4 and st != 4: move(1, 160, 252); pg.wait_for_timeout(350); move(1, 170, 300)
         a = [(690, 300), (686, 322), (686, 280)][k % 3] if st < 4 else (690, 300); move(2, *a); pg.wait_for_timeout(250)
     print('  位置', ev("()=>app.run&&[app.run.p.x,app.run.p.y,app.run.sel,app.run.stats.sandV,app.run.p.ax,app.run.p.ay]")); pg.screenshot(path='/tmp/play.png')
     up(1); up(2); ck('化石を掘り出せた', ev("()=>app.run&&app.run.unk.length") == 1); print('  完全度', ev("()=>app.run.unk[0]&&app.run.unk[0].integ"))
