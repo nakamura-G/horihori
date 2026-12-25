@@ -1,5 +1,5 @@
 // 地形：生成・掘る・砂と水の流れ。DOMに触らないのでNodeでそのまま試せる。
-import { T, MATS, STRATA, SITES, RULES, FINDS, KEYS, GIANT_PARTS } from './data.js';
+import { T, SITES, RULES, FINDS, KEYS, GIANT_PARTS } from './data.js';
 import { Rng, hash2, vnoise, fbm, hashStr, clamp } from './rng.js';
 export const W = 72, TOP = 8, LH = 78, CH = 8, SX = 12, SY = 10;
 export const F_DEEP = 1, F_DUG = 2;
@@ -26,29 +26,27 @@ export class GameMap {
   sector(x, y) { return this.sectors[Math.floor(y / SY) * this.sw + Math.floor(x / SX)]; }
 }
 
-const BASE = { topsoil: T.SOIL, sand: T.SAND, straw: T.STRAW, ice: T.ICE, water: T.SOIL, magma: T.ROCK, machine: T.METAL, abyss: T.ABYSS };
-const SOLID = { topsoil: T.SOIL, sand: T.ROCK, straw: T.SOIL, ice: T.ICE, water: T.ROCK, magma: T.ROCK, machine: T.ROCK, abyss: T.ABYSS };
+const SOLID = { topsoil: T.SOIL, sand: T.ROCK, straw: T.SOIL, ice: T.ICE, water: T.ROCK, machine: T.ROCK, abyss: T.ROCK };
 
 export function siteLayers(site, rule) { return rule && RULES[rule] && RULES[rule].layers || site.layers; }
-export function giantOf(siteId, rule) { return rule && RULES[rule] && RULES[rule].giant || SITES.find(s => s.id === siteId).giant; }
+export const giantOf = siteId => SITES.find(s => s.id === siteId).giant;
 
 function cell(key, x, y, y0, s, rule) {
   const n = fbm(x / 9, y / 7, s, 3), m = fbm(x / 5, y / 5, s + 90, 2), c = fbm(x / 11, y / 6, s + 200, 3), v = hash2(x, y, s + 7);
   const cave = (k) => c > k;
   switch (key) {
-    case 'topsoil': if (cave(.715)) return T.AIR; if (n > .63) return T.ROCK; if (m > .72) return T.RUBBLE; if (n < .27) return T.MUD; return T.SOIL;
+    case 'topsoil': if (cave(.715)) return T.AIR; if (n > .63) return T.ROCK; if (m > .72) return T.RUBBLE; return T.SOIL;
     case 'sand': { const shelf = vnoise(x / 9, y / 3.2, s + 33); if (cave(.70)) return T.AIR; if (shelf > .74) return T.ROCK; if (n < .28) return T.SOIL; if (m > .74) return T.RUBBLE; return T.SAND; }
     case 'straw': if (cave(.70)) return T.AIR; if (n < .37) return T.SOIL; if (m > .69) return T.RUBBLE; if (n > .69) return T.ROCK; if (vnoise(x / 2, y / 9, s + 44) > .93) return T.ANCIENT; return T.STRAW;
     case 'ice': if (cave(.69)) return T.AIR; if (n > .66) return T.ROCK; if (m > .75) return T.RUBBLE; return T.ICE;
-    case 'water': if (cave(.63)) return T.AIR; if (n > .6) return T.ROCK; if (n < .36) return T.MUD; if (m > .72) return T.SAND; return T.SOIL;
-    case 'magma': if (cave(.68)) return T.AIR; if (n > .52) return T.MAGMA; if (m > .73) return T.RUBBLE; return T.ROCK;
-    case 'machine': { const bx = Math.floor(x / 6), by = Math.floor(y / 5), b = hash2(bx, by, s + 5); if (cave(.72)) return T.AIR; if (b > .82 && (y % 5 < 3)) return T.AIR; if (b < .3) return T.METAL; if (b < .42) return T.RUBBLE; if (b < .47 && (x % 6 === 0 || y % 5 === 0)) return T.ANCIENT; return n > .55 ? T.METAL : T.ROCK; }
-    case 'abyss': if (cave(.62)) return T.AIR; if (n > .66) return T.METAL; if (m > .74) return T.RUBBLE; if (n < .3) return T.ROCK; return T.ABYSS;
+    case 'water': if (cave(.62)) return T.AIR; if (n > .6) return T.ROCK; if (n < .33) return T.SAND; if (m > .72) return T.RUBBLE; return T.SOIL;
+    case 'machine': { const bx = Math.floor(x / 6), by = Math.floor(y / 5), b = hash2(bx, by, s + 5); if (cave(.72)) return T.AIR; if (b > .82 && (y % 5 < 3)) return T.AIR; if (b < .2) return T.METAL; if (b < .42) return T.RUBBLE; if (b < .47 && (x % 6 === 0 || y % 5 === 0)) return T.ANCIENT; return n > .68 ? T.METAL : T.ROCK; }
+    case 'abyss': if (cave(.61)) return T.AIR; if (m > .74) return T.RUBBLE; if (n < .27) return T.SOIL; if (n > .72) return T.METAL; return T.ROCK;
   }
   return T.SOIL;
 }
 
-// opts: {seed, site, rule, bones:[見つけた部位], keys:{見つけた機械}, unlocked, core:核を取ったか, tutorial}
+// opts: {seed, site, rule, bones:[見つけた部位], keys:{手に入れた機械}, intel:{type,layer}, tutorial}
 export function genMap(opts) {
   const site = SITES.find(s => s.id === opts.site) || SITES[0], rule = opts.rule || 'none';
   const layers = opts.tutorial ? ['topsoil'] : siteLayers(site, rule), h = opts.tutorial ? 34 : TOP + LH * layers.length + 8;
@@ -75,21 +73,20 @@ export function genMap(opts) {
   // 最深部の広間
   { const cx = rng.int(20, W - 21), y = h - 4; fill(cx - 9, y - 8, 19, 8, T.AIR, F_DEEP); fill(cx - 9, y, 19, 1, T.ANCIENT, 0); used.push([cx - 10, y - 9, 21, 12]); m.bottom = { x: cx, y }; m.camps.push({ x: cx - 6.5, y, k: segs, on: false, used: false }); }
   // 3. 遺跡の部屋
+  const makeRoom = (k, li, x, y, w, hh, old, extra = {}) => {
+    used.push([x - 4, y, w + 8, hh]); const id = m.rooms.length, side = rng.chance(.5) ? -1 : 1, room = { id, x, y, w, h: hh, side, open: false, halted: false, seen: false, layer: k, guard: old, ...extra };
+    fill(x, y, w, hh, T.ANCIENT, 0); fill(x + 1, y + 1, w - 2, hh - 2, T.AIR, F_DEEP);
+    const dx = side < 0 ? x : x + w - 1, fy = y + hh - 1; fill(dx, fy - 3, 1, 3, T.DOOR); const px = side < 0 ? x - 3 : x + w; fill(px, fy - 3, 3, 3, T.AIR, F_DEEP); fill(px, fy, 3, 1, T.ANCIENT, 0);
+    m.objs.push({ type: 'lever', x: side < 0 ? x - 1.5 : x + w + 1.5, y: fy, room: id, on: false }); const far = side < 0 ? x + w - 2.5 : x + 2.5;
+    if (old) { m.objs.push({ type: 'console', x: far, y: fy, room: id, on: false, p: 0 }); const nt = k === 'straw' ? 1 : 2; for (let q = 0; q < nt; q++) m.objs.push(k === 'machine' && q ? { type: 'crush', x: x + w / 2 + .5, y: y + 1, len: hh - 2, room: id, ph: rng.range(0, 3) } : { type: 'beam', x: x + 1, y: fy - 1 - q * 2 + .5, len: w - 2, room: id, ph: rng.range(0, 4) }); }
+    room.slot = [side < 0 ? x + w - (old ? 5 : 3) : x + (old ? 4 : 2), fy]; m.rooms.push(room); return room;
+  };
+  // 調査情報の目当ての場所
+  const I = opts.intel, ili = I ? layers.lastIndexOf(I.layer) : -1; let vault = null;
+  if (ili >= 0) for (let tr = 0; tr < 200; tr++) { const v = I.type === 'vault', w = v ? 12 : 16, hh = v ? 5 : 11, x = rng.int(8, W - w - 9), y = rng.int(TOP + ili * LH + 14, TOP + ili * LH + LH - hh - 8); if (!free(x - 3, y, w + 6, hh, 1)) continue; m.aim = { x: x + w / 2, y: y + hh / 2, li: ili, type: I.type, layer: I.layer, found: false }; if (v) vault = makeRoom(I.layer, ili, x, y, w, hh, false, { vault: true }); else m.zone = [x, y, w, hh]; break; }
   layers.forEach((k, li) => {
     const y0 = TOP + li * LH, old = k === 'straw' || k === 'machine' || k === 'abyss', n = (old ? 2 : 1) * (rule === 'gears' ? 2 : 1);
-    for (let a = 0; a < n; a++) for (let tr = 0; tr < 60; tr++) {
-      const w = old ? rng.int(13, 17) : 9, hh = old ? 7 : 5, x = rng.int(6, W - w - 7), y = rng.int(y0 + 8, y0 + LH - hh - 6);
-      if (!free(x - 3, y, w + 6, hh, 1)) continue;
-      used.push([x - 4, y, w + 8, hh]);
-      const id = m.rooms.length, side = rng.chance(.5) ? -1 : 1, room = { id, x, y, w, h: hh, side, open: false, halted: false, seen: false, layer: k, guard: old };
-      fill(x, y, w, hh, T.ANCIENT, 0); fill(x + 1, y + 1, w - 2, hh - 2, T.AIR, F_DEEP);
-      const dx = side < 0 ? x : x + w - 1, fy = y + hh - 1; fill(dx, fy - 3, 1, 3, T.DOOR); const px = side < 0 ? x - 3 : x + w; fill(px, fy - 3, 3, 3, T.AIR, F_DEEP); fill(px, fy, 3, 1, T.ANCIENT, 0);
-      m.objs.push({ type: 'lever', x: side < 0 ? x - 1.5 : x + w + 1.5, y: fy, room: id, on: false });
-      const far = side < 0 ? x + w - 2.5 : x + 2.5;
-      if (old) { m.objs.push({ type: 'console', x: far, y: fy, room: id, on: false, p: 0 });
-        const nt = k === 'straw' ? 1 : 2; for (let q = 0; q < nt; q++) m.objs.push(k === 'machine' && q ? { type: 'crush', x: x + w / 2 + .5, y: y + 1, len: hh - 2, room: id, ph: rng.range(0, 3) } : { type: 'beam', x: x + 1, y: fy - 1 - q * 2 + .5, len: w - 2, room: id, ph: rng.range(0, 4) }); }
-      room.slot = [side < 0 ? x + w - (old ? 5 : 3) : x + (old ? 4 : 2), fy]; m.rooms.push(room); break;
-    }
+    for (let a = 0; a < n; a++) for (let tr = 0; tr < 60; tr++) { const w = old ? rng.int(13, 17) : 9, hh = old ? 7 : 5, x = rng.int(6, W - w - 7), y = rng.int(y0 + 8, y0 + LH - hh - 6); if (!free(x - 3, y, w + 6, hh, 1) || (m.zone && x < m.zone[0] + m.zone[2] + 4 && x + w > m.zone[0] - 4 && y < m.zone[1] + m.zone[3] && y + hh > m.zone[1])) continue; makeRoom(k, li, x, y, w, hh, old); break; }
   });
   // 4. 埋蔵物
   const put = (kind, li, w, hh, extra, tries = 80) => {
@@ -97,32 +94,36 @@ export function genMap(opts) {
     for (let k = 0; k < tries; k++) { const x = rng.int(4, W - w - 5), y = rng.int(y0 + 5, y0 + LH - hh - 3); if (!free(x, y, w, hh, 1)) continue; used.push([x, y, w, hh]); return addItem(m, kind, x, y, w, hh, { layer: layers[li], ...extra }); }
     return null;
   };
+  const inZone = (kind, w, hh, extra) => { const [zx, zy, zw, zh] = m.zone; for (let k = 0; k < 60; k++) { const x = rng.int(zx, zx + zw - w), y = rng.int(zy, zy + zh - hh); if (!free(x, y, w, hh, 0)) continue; used.push([x, y, w, hh]); return addItem(m, kind, x, y, w, hh, { layer: layers[ili], zone: true, ...extra }); } return null; };
   const bonesLeft = []; for (let b = 0; b < GIANT_PARTS; b++) if (!(opts.bones || []).includes(b)) bonesLeft.push(b);
-  const boneOrder = rng.shuffle(bonesLeft), nB = Math.min(6, boneOrder.length);
+  const boneOrder = rng.shuffle(bonesLeft), nB = Math.min(5, boneOrder.length);
+  if (m.zone && I.type === 'bones') for (let b = nB; b < Math.min(nB + 4, boneOrder.length); b++) inZone('bone', 3, 2, { ref: boneOrder[b], rar: 3 });
+  if (m.zone && I.type === 'fossil') { const pool = FINDS.filter(f => f.l.includes(I.layer) && f.k === 'fossil'), p2 = pool.length ? pool : FINDS.filter(f => f.l.includes(I.layer)); for (let b = 0; b < 5; b++) { const f = rng.pick(p2); inZone('fossil', 2, 2, { ref: f.id, rar: f.r }); } }
+  if (m.zone && I.type === 'machine') { for (let b = 0; b < 5; b++) inZone('part', 1, 1, { rar: 2 }); inZone('chest', 1, 1, { rar: 3 }); const f = rng.pick(FINDS.filter(q => q.l.includes(I.layer))); inZone('relic', 1, 1, { ref: f.id, rar: f.r }); }
   for (let b = 0; b < nB; b++) put('bone', b % layers.length, 3, 2, { ref: boneOrder[b], rar: 3 });
   const roomItem = (room, kind, extra, off = 0) => { const it = addItem(m, kind, room.slot[0] + off, room.slot[1] - 1, 1, 1, { layer: room.layer, ...extra }, true); it.free = true; return it; };
   layers.forEach((k, li) => {
     const pool = FINDS.filter(f => f.l.includes(k)); const pickF = () => { const ws = pool.map(f => [0, 10, 6, 3, 1.2][f.r]); let r = rng.next() * ws.reduce((a, b) => a + b, 0), q = 0; while ((r -= ws[q]) > 0 && q < pool.length - 1) q++; return pool[q]; };
     const nf = 6; for (let a = 0; a < nf; a++) { const f = pickF(); f.k === 'fossil' ? put('fossil', li, 2, 2, { ref: f.id, rar: f.r }) : put('relic', li, 1, 1, { ref: f.id, rar: f.r }); }
     for (let a = 0; a < 3; a++) put('chest', li, 1, 1, { rar: 2 });
-    for (let a = 0; a < (k === 'machine' ? 5 : 2); a++) put('part', li, 1, 1, { rar: 2 });
+    for (let a = 0; a < (k === 'machine' ? 5 : 3); a++) put('part', li, 1, 1, { rar: 2 });
     for (let a = 0; a < 15; a++) put('coin', li, 1, 1, { rar: 1, n: rng.int(2, 4) });
     // 宝石は、かたまりで埋まる
     for (let a = 0; a < 17; a++) { const n = rng.int(2, 5), y0 = TOP + li * LH, cx = rng.int(5, W - 6), cy = rng.int(y0 + 3, y0 + LH - 4), col = rng.int(0, 3), big = rng.chance(.08); for (let q = 0; q < n; q++) { const x = cx + rng.int(-2, 2), y = cy + rng.int(-2, 2); if (free(x, y, 1, 1, 0)) { used.push([x, y, 1, 1]); addItem(m, 'gem', x, y, 1, 1, { layer: k, rar: big && !q ? 3 : 1, ref: col }); } } }
     // 鉱脈は、つながって伸びる
-    for (let a = 0; a < 11; a++) { let x = rng.int(4, W - 5), y = rng.int(TOP + li * LH + 3, TOP + li * LH + LH - 4), dx = rng.pick([-1, 1]), n = rng.int(5, 11); while (n--) { const i = m.i(x, y); if (m.t[i] !== T.AIR && m.t[i] < T.ANCIENT && free(x, y, 1, 1, 0)) m.t[i] = T.ORE; if (rng.chance(.6)) x += dx; else y += rng.pick([-1, 1]); x = clamp(x, 3, W - 4); y = clamp(y, TOP + 2, h - 6); } }
-    const ng = { magma: 9, topsoil: 4, abyss: 6, machine: 4 }[k] ?? 5;
+    for (let a = 0; a < 11; a++) { let x = rng.int(4, W - 5), y = rng.int(TOP + li * LH + 3, TOP + li * LH + LH - 4), dx = rng.pick([-1, 1]), n = rng.int(5, 11); while (n--) { const i = m.i(x, y); if (m.t[i] !== T.AIR && m.t[i] < T.ANCIENT && free(x, y, 1, 1, 0)) m.t[i] = T.METAL; if (rng.chance(.6)) x += dx; else y += rng.pick([-1, 1]); x = clamp(x, 3, W - 4); y = clamp(y, TOP + 2, h - 6); } }
+    const ng = { topsoil: 4, abyss: 8, machine: 6 }[k] ?? 5;
     for (let a = 0; a < ng; a++) { const x = rng.int(5, W - 7), y = rng.int(TOP + li * LH + 6, TOP + li * LH + LH - 6); if (free(x, y, 3, 2, 0)) for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0]]) if (hash2(x + ax, y + ay, ns) > .2) { m.t[m.i(x + ax, y + ay)] = T.GAS; } }
     // 巣
-    for (let a = 0; a < 2; a++) for (let tr = 0; tr < 40; tr++) { const x = rng.int(6, W - 12), y = rng.int(TOP + li * LH + 8, TOP + li * LH + LH - 9); if (!free(x, y, 5, 3, 1)) continue; used.push([x, y, 5, 3]); fill(x, y, 5, 3, T.AIR, F_DEEP); const kind = { topsoil: 'mole', sand: 'worm', straw: 'mole', ice: 'mite', water: 'mite', magma: 'worm', machine: 'mite', abyss: 'shade' }[k]; m.objs.push({ type: 'nest', kind: a ? kind : (k === 'topsoil' || k === 'straw' || k === 'sand' ? 'mole' : kind), x: x + 2.5, y: y + 3, seen: false }); fill(x, y + 3, 5, 1, SOLID[k], 0); addItem(m, 'gem', x + 1, y + 2, 1, 1, { layer: k, rar: 2, ref: 0 }, true).free = true; addItem(m, 'coin', x + 3, y + 2, 1, 1, { layer: k, rar: 1, n: 3 }, true).free = true; break; }
+    for (let a = 0; a < 2; a++) for (let tr = 0; tr < 40; tr++) { const x = rng.int(6, W - 12), y = rng.int(TOP + li * LH + 8, TOP + li * LH + LH - 9); if (!free(x, y, 5, 3, 1)) continue; used.push([x, y, 5, 3]); fill(x, y, 5, 3, T.AIR, F_DEEP); const kind = ['topsoil', 'sand', 'straw'].includes(k) ? 'mole' : 'worm'; m.objs.push({ type: 'nest', kind, x: x + 2.5, y: y + 3, seen: false }); fill(x, y + 3, 5, 1, SOLID[k], 0); addItem(m, 'gem', x + 1, y + 2, 1, 1, { layer: k, rar: 2, ref: 0 }, true).free = true; addItem(m, 'coin', x + 3, y + 2, 1, 1, { layer: k, rar: 1, n: 3 }, true).free = true; break; }
     // 水・溶岩
-    const flood = rule === 'flood';
-    if (k === 'water' || flood) for (let y = TOP + li * LH + 3; y < TOP + li * LH + LH; y++) for (let x = 2; x < W - 2; x++) { const i = m.i(x, y); if (m.t[i] === T.AIR && free(x, y, 1, 1, 0) && vnoise(x / 14, y / 12, ns + 71) > (flood && k === 'water' ? .25 : .42)) m.wat[i] = 8; }
-    if (k === 'water' || k === 'ice' || flood) for (let a = 0; a < 3; a++) { const x = rng.int(6, W - 7), y = rng.int(TOP + li * LH + 10, TOP + li * LH + LH - 12); if (free(x, y, 1, 1, 1)) { used.push([x, y, 1, 1]); m.objs.push({ type: 'spring', x: x + .5, y, left: 90, on: false }); m.t[m.i(x, y)] = T.MUD; } }
-    if (k === 'magma') for (let y = TOP + li * LH + 6; y < TOP + li * LH + LH - 2; y++) for (let x = 2; x < W - 2; x++) { const i = m.i(x, y); if (m.t[i] === T.AIR && free(x, y, 1, 1, 0) && m.solid(x, y + 1) && vnoise(x / 8, y / 8, ns + 72) > .5) m.t[i] = T.LAVA; }
+    if (k === 'water') for (let y = TOP + li * LH + 3; y < TOP + li * LH + LH; y++) for (let x = 2; x < W - 2; x++) { const i = m.i(x, y); if (m.t[i] === T.AIR && free(x, y, 1, 1, 0) && vnoise(x / 14, y / 12, ns + 71) > .42) m.wat[i] = 8; }
+    if (k === 'water' || k === 'ice') for (let a = 0; a < 3; a++) { const x = rng.int(6, W - 7), y = rng.int(TOP + li * LH + 10, TOP + li * LH + LH - 12); if (free(x, y, 1, 1, 1)) { used.push([x, y, 1, 1]); m.objs.push({ type: 'spring', x: x + .5, y, left: 90, on: false }); m.t[m.i(x, y)] = T.SOIL; } }
+    if (k === 'machine' || k === 'abyss') for (let y = TOP + li * LH + 6; y < TOP + li * LH + LH - 2; y++) for (let x = 2; x < W - 2; x++) { const i = m.i(x, y); if (m.t[i] === T.AIR && free(x, y, 1, 1, 0) && m.solid(x, y + 1) && vnoise(x / 8, y / 8, ns + 72) > (k === 'abyss' ? .6 : .72)) m.t[i] = T.LAVA; }
   });
   // 部屋の中身：未発見の古代機械があれば最優先
-  for (const key of KEYS) if (key.site === site.id && !(opts.keys || {})[key.id] && (rule === 'none' || !rule)) { const room = m.rooms.find(r => r.layer === key.layer && !r.key); if (room) { room.key = true; roomItem(room, 'key', { ref: key.id, rar: 4 }); } }
+  for (const key of KEYS) if (key.site === site.id && !(opts.keys || {})[key.id] ) { const room = m.rooms.find(r => r.layer === key.layer && !r.key && !r.vault); if (room) { room.key = true; roomItem(room, 'key', { ref: key.id, rar: 4 }); } }
+  if (vault) for (const o of [-4, -2, 2, 4]) { const x = vault.x + 5 + o; const it = addItem(m, 'chest', x, vault.slot[1] - 1, 1, 1, { layer: I.layer, rar: 3 }, true); it.free = true; }
   for (const r of m.rooms) { if (!r.key) { const pool = FINDS.filter(f => f.l.includes(r.layer) && f.r >= 2 && f.k === 'relic'), p2 = pool.length ? pool : FINDS.filter(f => f.l.includes(r.layer)); const f = rng.pick(p2); roomItem(r, 'relic', { ref: f.id, rar: f.r }); } roomItem(r, 'chest', { rar: 3 }, r.side < 0 ? -2 : 2); }
   if (site.id === 'abyss' && rule === 'none') { const it = addItem(m, 'core', m.bottom.x, m.bottom.y - 2, 1, 1, { layer: 'abyss', rar: 4 }, true); it.free = true; } else { const it = addItem(m, 'chest', m.bottom.x + 3, m.bottom.y - 1, 1, 1, { layer: layers[layers.length - 1], rar: 4 }, true); it.free = true; }
   finish(m); return m;
@@ -134,7 +135,7 @@ function addItem(m, kind, x, y, w, h, extra, noFill) {
   return it;
 }
 function finish(m) {
-  for (let sy = 0; sy < m.sh; sy++) for (let sx = 0; sx < m.sw; sx++) { let n = 0; for (let y = sy * SY; y < Math.min(m.h, sy * SY + SY); y++) for (let x = sx * SX; x < sx * SX + SX; x++) { const t = m.t[m.i(x, y)]; if (t && t !== T.ANCIENT && t !== T.BEDROCK && t !== T.LAVA && t !== T.DOOR) n++; } m.sectors.push({ n, c: 0, done: n < 40 }); }
+  for (let sy = 0; sy < m.sh; sy++) for (let sx = 0; sx < m.sw; sx++) { let n = 0; for (let y = sy * SY; y < Math.min(m.h, sy * SY + SY); y++) for (let x = sx * SX; x < sx * SX + SX; x++) { const t = m.t[m.i(x, y)]; if (t && t !== T.ANCIENT && t !== T.BEDROCK && t !== T.LAVA && t !== T.DOOR) n++; } m.sectors.push({ n, c: 0, done: n < 40, s: 100, cr: 0 }); }
   m.dirty.clear();
 }
 
@@ -178,5 +179,5 @@ export function flowDir(m, x, y) { x = Math.floor(x); y = Math.floor(y); const w
 // ---- 保存 ---- 連長圧縮してbase64へ
 export function pack(a) { const o = []; for (let i = 0; i < a.length;) { const v = a[i]; let n = 1; while (n < 255 && i + n < a.length && a[i + n] === v) n++; o.push(n, v); i += n; } let s = ''; for (let i = 0; i < o.length; i += 4096) s += String.fromCharCode(...o.slice(i, i + 4096)); return btoa(s); }
 export function unpack(s, len) { const b = atob(s), a = new Uint8Array(len); let p = 0; for (let i = 0; i + 1 < b.length; i += 2) { const n = b.charCodeAt(i), v = b.charCodeAt(i + 1); for (let k = 0; k < n && p < len; k++) a[p++] = v; } if (p !== len) throw new Error('地形データの長さが合いません'); return a; }
-export function saveMap(m) { return { h: m.h, t: pack(m.t), w: pack(m.wat), f: pack(m.flag), items: m.items, objs: m.objs, camps: m.camps, rooms: m.rooms, layers: m.layers, from: m.from, to: m.to, tier: m.tier, bottom: m.bottom, tutorial: !!m.tutorial, sec: m.sectors.map(s => [s.n, s.c, s.done ? 1 : 0]) }; }
-export function loadMap(d) { const m = new GameMap(d.h), n = W * d.h; m.t = unpack(d.t, n); m.wat = unpack(d.w, n); m.flag = unpack(d.f, n); Object.assign(m, { items: d.items, objs: d.objs, camps: d.camps, rooms: d.rooms, layers: d.layers, from: d.from, to: d.to, tier: d.tier, bottom: d.bottom, tutorial: d.tutorial }); m.sectors = d.sec.map(([n, c, q]) => ({ n, c, done: !!q })); for (const it of m.items) if (it.st === 0 && !it.free) for (let j = it.y; j < it.y + it.h; j++) for (let i = it.x; i < it.x + it.w; i++) m.it[m.i(i, j)] = it.id + 1; return m; }
+export function saveMap(m) { return { h: m.h, t: pack(m.t), w: pack(m.wat), f: pack(m.flag), items: m.items, objs: m.objs, camps: m.camps, rooms: m.rooms, layers: m.layers, from: m.from, to: m.to, tier: m.tier, bottom: m.bottom, tutorial: !!m.tutorial, aim: m.mark, sec: m.sectors.map(s => [s.n, s.c, s.done ? 1 : 0, Math.round(s.s)]) }; }
+export function loadMap(d) { const m = new GameMap(d.h), n = W * d.h; m.t = unpack(d.t, n); m.wat = unpack(d.w, n); m.flag = unpack(d.f, n); Object.assign(m, { items: d.items, objs: d.objs, camps: d.camps, rooms: d.rooms, layers: d.layers, from: d.from, to: d.to, tier: d.tier, bottom: d.bottom, tutorial: d.tutorial, aim: d.aim }); m.sectors = d.sec.map(([n, c, q, v]) => ({ n, c, done: !!q, s: v, cr: 0 })); for (const it of m.items) if (it.st === 0 && !it.free) for (let j = it.y; j < it.y + it.h; j++) for (let i = it.x; i < it.x + it.w; i++) m.it[m.i(i, j)] = it.id + 1; return m; }

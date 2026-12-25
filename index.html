@@ -6,33 +6,35 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ほりほり深淵">
 <meta name="description" content="掘って、吸って、見つける。オフラインで遊べる地下発掘アクション『9999m ―ほりほり深淵―』">
-<meta name="theme-color" content="#17110d">
+<meta name="theme-color" content="#ffd21f">
 <title>9999m ―ほりほり深淵―</title>
-<meta name="claude:search" content="スマホの横画面で遊ぶ地下発掘アクションゲーム。ドリル・掃除機・ブラシなどの道具で土や砂や氷を掘り、化石や巨大骨格を見つけて持ち帰る。地層の断面と作業灯の暗い坑道が舞台のローグライト。">
+<meta name="claude:search" content="スマホの横画面で遊ぶ地下発掘アクションゲーム。ドリル・掃除機・ブラシなどの道具で土や砂や氷を掘り、未知の発見物を地上へ持ち帰って解析する。工事現場の標識のような黄色と白の画面で、暗い坑道を掘り進むローグライト。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head><body>
-<canvas id="cv" aria-label="探検画面"></canvas>
+<canvas id="cv" aria-label="発掘画面"></canvas>
 <div id="touch" hidden></div>
 <div id="hud" hidden>
-  <div id="h-left"><div id="h-depth"><b>0</b><i>m</i></div><div id="h-goal"></div></div>
-  <div id="h-mid"><div id="h-stab"><span>構造安定度</span><div class="bar"><i></i><u></u></div><b>100</b></div><div id="h-tidy"><span>この区画</span><div class="bar s"><i></i></div></div></div>
-  <div id="h-right"><div id="h-coin"><b>0</b><small></small></div><div id="h-rate"></div></div>
-  <button id="b-pause" class="hb" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
-  <div id="slots"></div>
-  <button id="b-ret" class="hb"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span>帰還<br>長押し</span><em></em></button>
-  <button id="b-pil" class="hb"><canvas width="64" height="64"></canvas><span>支柱<b>4</b></span></button>
-  <button id="b-dash" class="hb">駆</button><button id="b-jump" class="hb">跳</button>
+  <div id="ruler"><div id="rl"></div><i id="r-aim"></i><div id="r-now"><b>0</b><small>m</small></div></div>
+  <div id="goals"></div>
+  <div id="stab" hidden><b>周りの安定度</b><div class="bar"><i></i></div><span></span></div>
+  <button id="b-ret"><em></em><span class="l"><small>地上へ（長押し）</small><b>0</b></span><span class="m">×1.0</span></button>
+  <div id="opens"></div>
+  <button id="b-pause" class="pl" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <div id="tools"></div>
+  <button id="b-pil" class="pl"><svg viewBox="0 0 24 24"><path d="M4 4h16M12 4v16M7 20h10M6 4l6 6 6-6"/></svg><b>5</b></button>
+  <button id="b-dash" class="pl" aria-label="ダッシュ"><svg viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M12 5l7 7-7 7"/></svg></button>
+  <button id="b-jump" class="pl" aria-label="ジャンプ"><svg viewBox="0 0 24 24"><path d="M12 21V5M4.500 12.500L12 5l7.500 7.500"/></svg></button>
   <div id="stM" class="stick"><i></i></div><div id="stA" class="stick"><i></i></div>
   <div id="combo" hidden></div><div id="toast"></div><div id="card" hidden></div><div id="guide" hidden></div>
 </div>
 <div id="ui"></div>
 <div id="dlg" hidden></div>
-<div id="turn"><div><svg viewBox="0 0 64 64"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M10 46c4 8 14 12 24 10M34 50l2 6-6 4"/></svg><p>横向きにしてください</p><small>探検は横画面で遊びます</small></div></div>
+<div id="turn"><div><svg viewBox="0 0 64 64"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M10 46c4 8 14 12 24 10M34 50l2 6-6 4"/></svg><p>横向きにしてください</p><small>発掘は横画面で遊びます</small></div></div>
 <div id="err" hidden></div>
-<span id="ver">Ver 0.1</span>
+<span id="ver">Ver 0.2</span>
 <script>
 addEventListener('error',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.message||e.type)+(e.filename?' @'+e.filename.split('/').pop()+':'+e.lineno:'')});
 addEventListener('unhandledrejection',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.reason&&e.reason.message||e.reason)});

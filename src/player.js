@@ -1,4 +1,4 @@
-// 主人公の動き：歩く・跳ぶ・駆ける・壁を蹴る・泳ぐ
+// 主人公の動き：歩く・跳ぶ・駆ける・壁を登る・泳ぐ
 import { T } from './data.js';
 import { W, flowDir } from './terrain.js';
 import { clamp } from './rng.js';
@@ -8,43 +8,42 @@ export function fits(m, x, y) { const x0 = Math.floor(x - PW), x1 = Math.floor(x
 export function overlaps(p, x, y) { return x + 1 > p.x - PW && x < p.x + PW && y + 1 > p.y - PH && y < p.y; }
 
 export function stepPlayer(R, dt, inp) {
-  const p = R.p, m = R.map, F = R.fx;
+  const p = R.p, m = R.map;
   p.inv = Math.max(0, p.inv - dt); p.stun = Math.max(0, p.stun - dt); p.dcd = Math.max(0, p.dcd - dt); p.wjump = Math.max(0, p.wjump - dt);
-  const cx = Math.floor(p.x), wet = m.water(cx, Math.floor(p.y - .6)) > 3; if (wet !== p.wet) { R.emit(wet ? 'splash' : 'unsplash', { x: p.x, y: p.y - .6 }); if (!wet && R.sets.river && R.dryT <= 0) { R.addStab(1, 'river'); R.dryT = 8; } } p.wet = wet;
-  const footT = m.get(cx, Math.floor(p.y + .1)), onIce = footT === T.ICE && p.ground && !R.gifts.dragon;
+  const cx = Math.floor(p.x), wet = m.water(cx, Math.floor(p.y - .6)) > 3; if (wet !== p.wet) { R.emit(wet ? 'splash' : 'unsplash', { x: p.x, y: p.y - .6 }); } p.wet = wet;
+  const footT = m.get(cx, Math.floor(p.y + .1)), onIce = footT === T.ICE && p.ground;
   let mx = p.stun > 0 || p.build > 0 ? 0 : clamp(inp.mx, -1, 1);
-  let sp = 6.4; if (wet) sp *= R.gifts.dragon ? 1.15 : .72; if (footT === T.SAND && p.ground) sp *= R.sets.sea ? 1.15 : .84; if (R.perks.heavy) sp *= .88; if (p.slow) sp *= p.slow; if (F.bounce && Math.abs(mx) > .1) sp *= 1;
+  let sp = 6.4; if (wet) sp *= .8; if (footT === T.SAND && p.ground) sp *= .88; if (p.slow) sp *= p.slow;
   const acc = onIce ? 7 : p.ground ? 60 : 34;
   if (p.wjump <= 0) { const tv = mx * sp; p.vx += clamp(tv - p.vx, -acc * dt, acc * dt); }
-  if (wet) { const f = flowDir(m, p.x, p.y - .5); p.vx += f * dt * (R.primeFlow ? 16 : 7); }
+  if (wet) { const f = flowDir(m, p.x, p.y - .5); p.vx += f * dt * 7; }
   if (Math.abs(mx) > .15 && !p.using) p.face = Math.sign(mx);
   // ダッシュ
   if (inp.dash && p.dcd <= 0 && p.stun <= 0 && p.build <= 0) {
     inp.dash = false;
-    if (R.gifts.whale && !p.ground && inp.my > .5) { p.slam = true; p.vy = 24; p.vx = 0; p.dcd = .7; R.emit('dash', { x: p.x, y: p.y }); }
-    else { p.dash = .17; p.dcd = .62; p.dx = Math.abs(mx) > .15 ? Math.sign(mx) : p.face; p.inv = Math.max(p.inv, .22); R.emit('dash', { x: p.x, y: p.y, d: p.dx }); R.onDash && R.onDash(); }
+    { p.dash = .17; p.dcd = .62; p.dx = Math.abs(mx) > .15 ? Math.sign(mx) : p.face; p.inv = Math.max(p.inv, .22); R.emit('dash', { x: p.x, y: p.y, d: p.dx }); R.onDash && R.onDash(); }
   } inp.dash = false;
   if (p.dash > 0) { p.dash -= dt; p.vx = p.dx * 17; p.vy = Math.min(p.vy, 0) * .2; }
   // 柱を登る
   const pil = R.climbPillar ? R.pillars.find(q => Math.abs(q.x - p.x) < .7 && p.y > q.y0 - .1 && p.y <= q.y1 + .1) : null;
   p.climb = !!pil && inp.my < -.45 && p.stun <= 0;
   // 跳ぶ
-  p.coy = p.ground ? .1 : Math.max(0, p.coy - dt); if (p.ground) p.jumps = R.airJump ? 1 : 0;
+  p.coy = p.ground ? .1 : Math.max(0, p.coy - dt); 
   if (inp.jump) { p.buf = .13; inp.jump = false; } else p.buf = Math.max(0, p.buf - dt);
-  const grav = wet ? 11 : (R.inField && R.inField(p.x, p.y, 'float')) ? 11 : 34;
-  p.wall = 0; if (!p.ground && Math.abs(mx) > .3) { const q = Math.sign(mx), wx = Math.floor(p.x + q * (PW + .08)); if (m.solid(wx, Math.floor(p.y - .5)) || m.solid(wx, Math.floor(p.y - 1.2))) p.wall = q; }
+  const grav = wet ? 11 : 34;
+  // 壁登り：壁へ倒したまま上へ。体が触れていれば、止まらずに登り切れる
+  const upw = inp.my < -.3 || inp.jumpHeld; p.wall = 0; if (Math.abs(mx) > .2 && (!p.ground || inp.my < -.3)) { const q = Math.sign(mx), wx = Math.floor(p.x + q * (PW + .08)); if (m.solid(wx, Math.floor(p.y - .5)) || m.solid(wx, Math.floor(p.y - 1.2))) p.wall = q; }
   if (p.buf > 0 && p.stun <= 0 && p.build <= 0) {
     if (p.coy > 0) { p.vy = -13.6; p.coy = 0; p.buf = 0; p.ground = false; R.emit('jump', { x: p.x, y: p.y }); }
     else if (wet) { p.vy = -7.5; p.buf = 0; R.emit('swim', { x: p.x, y: p.y }); }
-    else if (p.wall) { p.vy = -12.6; p.vx = -p.wall * 5.5; p.wjump = .13; p.buf = 0; R.emit('jump', { x: p.x, y: p.y, wall: p.wall }); }
-    else if (p.jumps > 0) { p.jumps--; p.vy = -12.4; p.buf = 0; R.emit('airjump', { x: p.x, y: p.y }); }
+    else if (p.wall) { p.vy = -10.5; p.buf = 0; R.emit('jump', { x: p.x, y: p.y, wall: p.wall }); }
   }
   p.vy += grav * dt; if (!inp.jumpHeld && p.vy < -5 && !wet) p.vy += 30 * dt;
-  if (p.wall && p.vy > 2.6) p.vy = 2.6; if (p.climb) p.vy = -5; const vmax = wet ? 4.5 : p.slam ? 26 : 21; if (p.vy > vmax) p.vy = vmax;
+  p.wclimb = !!p.wall && upw && p.stun <= 0 && p.vy > -7; if (p.wclimb) { const w = m.get(Math.floor(p.x + p.wall * (PW + .08)), Math.floor(p.y - .6)); p.vy = w === T.ICE ? -3.6 : -6.2; p.hand = (p.hand || 0) + dt; } else if (p.wall && p.vy > 2.2) p.vy = 2.2; if (p.climb) p.vy = -5; const vmax = wet ? 4.5 : 21; if (p.vy > vmax) p.vy = vmax;
   // 動かす
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) * dt / .3)), sx = p.vx * dt / n, sy = p.vy * dt / n; const was = p.ground; p.ground = false;
   for (let k = 0; k < n; k++) {
-    if (sx) { if (fits(m, p.x + sx, p.y)) p.x += sx; else { const up = Math.floor(p.y - 1e-3); if ((was || p.wet || p.dash > 0) && fits(m, p.x + sx, up) && p.y - up <= 1.01) { p.oy += p.y - up; p.y = up; p.x += sx; } else p.vx = 0; } }
+    if (sx) { if (fits(m, p.x + sx, p.y)) p.x += sx; else { const up = Math.floor(p.y - 1e-3); if ((was || p.wet || p.dash > 0 || p.wclimb) && fits(m, p.x + sx, up) && p.y - up <= 1.01) { p.oy += p.y - up; p.y = up; p.x += sx; } else p.vx = 0; } }
     if (sy) {
       let ny = p.y + sy;
       const plat = sy > 0 && R.climbPillar && !p.climb && inp.my < .6 && R.pillars.find(q => Math.abs(q.x - p.x) < .7 && p.y <= q.y0 + .02 && ny >= q.y0);
@@ -60,6 +59,6 @@ export function stepPlayer(R, dt, inp) {
   p.x = clamp(p.x, 1.4, W - 1.4); p.oy += (0 - p.oy) * Math.min(1, dt * 16);
   p.walk += Math.abs(p.vx) * dt; p.idle = Math.abs(p.vx) < .2 && p.ground && !p.using ? p.idle + dt : 0;
   // 溶岩に触れた
-  if (m.get(cx, Math.floor(p.y - .05)) === T.LAVA || m.get(cx, Math.floor(p.y + .06)) === T.LAVA) { p.vy = -13; R.hurt(R.sets.fire ? 1.5 : 3, p.face * -1, 'lava'); }
+  if (m.get(cx, Math.floor(p.y - .05)) === T.LAVA || m.get(cx, Math.floor(p.y + .06)) === T.LAVA) { p.vy = -13; R.hurt('lava', p.face * -1); }
 }
-function land(R, p) { if (p.vy > 9) R.emit('land', { x: p.x, y: p.y, v: p.vy }); if (p.slam) { p.slam = false; R.slam(); } }
+function land(R, p) { if (p.vy > 9) R.emit('land', { x: p.x, y: p.y, v: p.vy }); }

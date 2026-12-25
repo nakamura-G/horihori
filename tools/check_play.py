@@ -1,4 +1,4 @@
-"""指の操作だけで通し確認：練習（歩く→掘る→吸う→化石→長押し帰還）→結果→強化→潜る→読み込み直して再開。
+"""指の操作だけで通し確認：練習（歩く→掘る→吸う→発見→長押しで地上へ）→成果発表・解析→分岐→潜る→壁登り→読み込み直して再開。
 2本指を同時に使う。python3 tools/check_play.py（ALL OK 必須）"""
 import sys
 from playwright.sync_api import sync_playwright
@@ -24,15 +24,23 @@ with sync_playwright() as p:
         if st >= 5: break
         if st != last: print('  練習の段階', st, '%.1f秒' % ev("()=>app.run.time")); last = st
         want = {0: 0, 1: 0, 2: 1, 3: 0, 4: 2}[st]
-        if not sel(want): up(1); tapb(f'#slots button:nth-child({want+1})'); down(1, 120, 300); move(1, 170, 300); down(2, 640, 300)
+        if not sel(want): up(1); tapb(f'#tools button:nth-child({want+1})'); down(1, 120, 300); move(1, 170, 300); down(2, 640, 300)
         # 段差で止まったら左スティックを上へはじいて跳ぶ
-        if k % 7 == 6: move(1, 165, 240); pg.wait_for_timeout(120); move(1, 170, 300)
+        if k % 5 == 4: move(1, 160, 252); pg.wait_for_timeout(350); move(1, 170, 300)
         a = [(690, 300), (686, 322), (686, 280)][k % 3] if st < 4 else (690, 300); move(2, *a); pg.wait_for_timeout(250)
     print('  位置', ev("()=>app.run&&[app.run.p.x,app.run.p.y,app.run.sel,app.run.stats.sandV,app.run.p.ax,app.run.p.ay]")); pg.screenshot(path='/tmp/play.png')
-    up(1); up(2); ck('化石を掘り出せた', ev("()=>app.run&&app.run.finds.length") == 1); print('  完全度', ev("()=>app.run.finds[0]&&app.run.finds[0].integ"))
-    x, y = center('#b-ret'); down(3, x, y); pg.wait_for_timeout(1300); up(3); pg.wait_for_timeout(400); ck('長押しで帰還し結果が出る', ev("()=>app.at") == 'result')
-    pg.tap('#resok'); pg.wait_for_timeout(300); ck('強化の画面へ', pg.is_visible('#upbtn')); pg.tap('#upbtn'); pg.wait_for_timeout(200); ck('強化できた', ev("()=>app.meta.tools.drill.lv") == 1)
-    pg.tap('#dive'); pg.wait_for_timeout(600); down(1, 120, 300); move(1, 170, 300); down(2, 640, 300); move(2, 680, 330); pg.wait_for_timeout(2500); up(1); up(2); dug = ev("()=>app.run.stats.dug"); ck('本番の探検で掘れた', dug > 5)
-    tapb('#b-pil'); pg.wait_for_timeout(1300); print('  立てた支柱', ev("()=>app.run.stats.pillars")); tapb('#b-pause'); pg.wait_for_timeout(200); ck('一時停止', pg.is_visible('text=続ける')); before = ev("()=>[app.run.stats.dug,Math.round(app.run.p.x)]"); pg.reload(); pg.wait_for_timeout(900); ck('読み込み直すと「探検のつづき」', '探検のつづき' in pg.inner_text('#go')); pg.tap('#go'); pg.wait_for_timeout(500); ck('同じ所から再開', ev("()=>[app.run.stats.dug,Math.round(app.run.p.x)]") == before)
-    ev("()=>{app.run.stab=.5;app.run.addStab(-3)}"); pg.wait_for_timeout(3200); ck('崩落しても結果へ進む', ev("()=>app.at+app.meta.pending.how") == 'resultcollapse'); ck('エラーなし', not errs); print(errs or ''); b.close()
+    up(1); up(2); ck('化石を掘り出せた', ev("()=>app.run&&app.run.unk.length") == 1); print('  完全度', ev("()=>app.run.unk[0]&&app.run.unk[0].integ"))
+    x, y = center('#b-ret'); down(3, x, y); pg.wait_for_timeout(1300); up(3); pg.wait_for_timeout(400); ck('長押しで地上へ上がり、成果発表が始まる', ev("()=>app.at") == 'report'); pg.wait_for_timeout(4200)
+    seen = []
+    for k in range(9):
+        if ev("()=>app.at") != 'report': break
+        seen.append(ev("()=>app.ui.steps[app.ui.si]")); pg.wait_for_timeout(1300)
+        if seen[-1].startswith('ana'): ck('解析で正体が分かる', '渦巻きの殻' in pg.inner_text('.stage'))
+        pg.tap('#repok'); pg.wait_for_timeout(250)
+    print('  発表の順', seen); ck('発表のあと、工房で分岐を選べる', ev("()=>app.at") == 'base' and pg.is_enabled('#upbtn')); pg.tap('#upbtn'); pg.wait_for_timeout(250); ck('分岐が付いた', ev("()=>app.meta.tools.drill.br") == 'a'); pg.tap('.spot:nth-of-type(1)'); pg.wait_for_timeout(200)
+    pg.tap('#dive'); pg.wait_for_timeout(600); down(1, 120, 300); move(1, 170, 300); down(2, 640, 300); move(2, 680, 330); pg.wait_for_timeout(2500); up(1); up(2); dug = ev("()=>app.run.stats.dug"); ck('本番の発掘で掘れた', dug > 5)
+    tapb('#b-pil'); pg.wait_for_timeout(1300); print('  立てた支柱', ev("()=>app.run.stats.pillars")); tapb('#b-pause'); pg.wait_for_timeout(200); ck('一時停止', pg.is_visible('text=続ける')); before = ev("()=>[app.run.stats.dug,Math.round(app.run.p.x)]"); pg.reload(); pg.wait_for_timeout(900); ck('読み込み直すと「発掘のつづき」', '発掘のつづき' in pg.inner_text('#go')); pg.tap('#go'); pg.wait_for_timeout(500); ck('同じ所から再開', ev("()=>[app.run.stats.dug,Math.round(app.run.p.x)]") == before)
+    ev("""()=>{const R=app.run,m=R.map,p=R.p,x=Math.floor(p.x),y=Math.floor(p.y);for(let i=-3;i<12;i++)for(let j=-14;j<3;j++){const X=x+i,Y=y+j;m.it[m.i(X,Y)]=0;m.set(X,Y,j>=0?9:i>=3&&j>=-10?2:0)}R.live=[];app.wy=y}"""); pg.wait_for_timeout(200)
+    down(1, 120, 300); move(1, 152, 262); pg.wait_for_timeout(3200); up(1); ck('左スティックを斜め上に倒すだけで、10マスの壁を登れる', ev("()=>app.wy-app.run.p.y") >= 9.9)
+    ev("()=>{const R=app.run;R.caught=2;R.map.camps.forEach(c=>c.used=false);R.loosen(R.p.x,R.p.y-1,500,'x')}"); pg.wait_for_timeout(900); ck('崩落の予告が出る', pg.is_visible('#stab')); pg.wait_for_timeout(6500); ck('何度も巻きこまれると救助され、成果発表へ進む', ev("()=>app.at+(app.meta.report||{}).how") == 'reportrescue'); ck('エラーなし', not errs); print(errs or ''); b.close()
 srv.shutdown(); print('ALL OK' if all(res) else 'PROBLEM'); sys.exit(0 if all(res) else 1)
