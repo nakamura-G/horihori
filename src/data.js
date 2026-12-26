@@ -1,5 +1,5 @@
 // ゲームの中身のデータ。地層・つるはしの成長・化石・契約などを足すときは、まずこのファイル。
-export const VERSION = '0.3';
+export const VERSION = '0.31';
 
 // ---- 素材 ----
 export const T = { AIR: 0, SOIL: 1, ROCK: 2, SAND: 3, STRAW: 4, RUBBLE: 5, ICE: 6, METAL: 7, ANCIENT: 8, BEDROCK: 9, LAVA: 10, GAS: 11, DOOR: 12, VOID: 13 };
