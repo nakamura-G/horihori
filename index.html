@@ -18,20 +18,20 @@
 <canvas id="cv" aria-label="発掘画面"></canvas>
 <div id="touch" hidden></div>
 <div id="hud" hidden>
-  <div id="top"><div class="r"><p><span id="site"></span><b id="rate">0%</b></p><div class="bar"><i id="rbar"></i></div></div><div class="hv" id="hv"><span>いまの収穫</span><p><b id="gain">0</b><em id="mult">×1.0</em></p></div><button id="b-pause" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="top"><div class="row"><div class="r"><p><span id="plot">区画1</span><b id="rate">0%</b></p><div class="bar"><i id="rbar"></i></div></div><div class="cell" id="c-unk"><span>未解析</span><b id="unk">0</b></div><div class="cell"><span>深さ</span><p><b id="dep">0</b>m</p></div><button id="b-pause" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+    <div id="pick"><p></p><div class="bar"><i></i></div></div></div>
   <div id="chips"></div>
   <div id="ruler"><div id="rl"></div><i id="r-aim"></i><i id="r-me"></i><button id="r-now" aria-label="足場へ戻る"><b>0</b>m</button></div>
   <div id="stab" hidden><b>安定度</b><div class="bar"><i></i></div><span></span></div>
-  <div id="combo" hidden></div><div id="toast"></div><div id="card" hidden></div><div id="guide" hidden></div>
+  <div id="combo" hidden></div><div id="toast"></div><div id="card" hidden></div><div id="guide" hidden></div><div id="gate" hidden></div>
   <div id="modes" hidden></div>
   <div id="bot">
-    <div id="pick"><canvas width="150" height="138"></canvas><div class="t"><h3></h3><p></p><div class="bar"><i></i></div></div></div>
     <div id="btns"><button id="b-mode"><canvas width="96" height="96"></canvas><span></span></button><button id="b-pil"><canvas width="96" height="96"></canvas><span>支柱 <b>5</b></span></button><button id="b-ret"><em></em><svg viewBox="0 0 24 24"><path d="M12 21V4M4.500 11.500L12 4l7.500 7.500"/></svg><span>地上へ（長押し）</span></button></div>
   </div>
 </div>
 <div id="ui"></div>
 <div id="dlg" hidden></div>
-<span id="ver">Ver 0.31</span>
+<span id="ver">Ver 0.4</span>
 </div>
 <div id="turn"><div><svg viewBox="0 0 64 64"><rect x="8" y="24" width="38" height="20" rx="4"/><path d="M52 40c4-10 0-22-12-26M46 10l-6 4 4 6"/></svg><p>縦向きにしてください</p><small>片手で持って、親指だけで遊べます</small></div></div>
 <div id="err" hidden></div>
