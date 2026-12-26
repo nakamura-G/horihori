@@ -69,10 +69,20 @@ export function giantPart(g, t, fill, line) {
   }
 }
 
+// ---- つるはし（±1の箱。柄が下、頭が上）---- 段階ごとに頭の形と色が変わる
+let stage = 1; export const setStage = s => { stage = s; };
+const HEAD = ['#a8743f', '#9a9a96', '#c9d2d6', '#e2a45a', '#e8c04a', '#5fae9f', '#f1e2bc', '#e0533a', '#3f9fd0', '#8f9bf5', '#6fd0b8', '#a27cff'];
+export function pick(g, s = stage, mode) {
+  const c = HEAD[clamp(s, 1, 12) - 1], w = 1 + (s - 1) * .012; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#141414'; g.lineWidth = .32; g.beginPath(); g.moveTo(0, .95); g.lineTo(0, -.66); g.stroke(); g.strokeStyle = s >= 11 ? '#5b7f78' : s >= 6 ? '#6b6f76' : '#b07a42'; g.lineWidth = .18; g.stroke(); if (s >= 3) { g.strokeStyle = '#3a2a1c'; g.lineWidth = .2; g.beginPath(); g.moveTo(0, .92); g.lineTo(0, .5); g.stroke(); }
+  g.save(); g.scale(w, 1); g.beginPath(); if (s === 8) { g.moveTo(-1, -.2); g.lineTo(-.5, -.95); g.lineTo(.5, -.95); g.lineTo(1, -.2); g.lineTo(.4, -.42); g.lineTo(-.4, -.42); } else if (s === 7) { g.moveTo(-1.05, -.35); g.quadraticCurveTo(-.4, -.84, 0, -.8); g.quadraticCurveTo(.4, -.84, 1.05, -.35); g.quadraticCurveTo(.4, -.62, 0, -.6); g.quadraticCurveTo(-.4, -.62, -1.05, -.35); } else { const d = s >= 9 ? .1 : 0; g.moveTo(-1, -.2 + d); g.quadraticCurveTo(-.55, -.9 - d, 0, -.92 - d); g.quadraticCurveTo(.55, -.9 - d, 1, -.2 + d); g.quadraticCurveTo(.5, -.58, 0, -.52); g.quadraticCurveTo(-.5, -.58, -1, -.2 + d); } g.closePath(); g.fillStyle = lin(g, -.6, -.95, .5, -.2, '#ffffff', c, c); g.fill(); g.strokeStyle = '#141414'; g.lineWidth = .09; g.stroke();
+  if (s === 4 || s === 5) { g.strokeStyle = '#7a3a12'; g.lineWidth = .05; g.beginPath(); g.moveTo(-.7, -.5); g.lineTo(-.5, -.62); g.lineTo(-.45, -.76); g.moveTo(.7, -.5); g.lineTo(.5, -.64); g.lineTo(.42, -.74); g.stroke(); } if (s >= 9) { g.fillStyle = '#ffffffcc'; for (const x of [-.62, .62]) { g.beginPath(); g.arc(x, -.6, .08, 0, TAU); g.fill(); } } g.restore();
+  g.fillStyle = '#141414'; g.fillRect(-.18, -.98, .36, .5); g.fillStyle = mode === 'blast' ? '#ff7a4a' : mode === 'water' ? '#6fd0f5' : mode === 'gravity' ? '#a9b6ff' : mode === 'gentle' ? '#ffffff' : '#ffd21f'; g.fillRect(-.11, -.91, .22, .36); if (s >= 10) { g.beginPath(); g.arc(0, -.73, .15, 0, TAU); g.fillStyle = '#fff'; g.fill(); } }
+
 // ---- 道具（手元が原点、右が先端。長さ約1.1マス）----
 export function tool(g, id, t = 0, on = false) {
   const st = (c, w) => { g.strokeStyle = c; g.lineWidth = w; }; g.lineCap = 'round'; g.lineJoin = 'round'; const steel = lin(g, 0, -.2, 0, .2, '#e2e8ea', '#8b979c', '#3b4448'), dark = lin(g, 0, -.2, 0, .2, '#5b5650', '#22201d');
   switch (id) {
+    case 'pick': g.save(); g.translate(.5, 0); g.rotate(Math.PI / 2); g.scale(.62, .62); g.translate(0, .1); pick(g); g.restore(); break;
     case 'drill': g.fillStyle = lin(g, 0, -.22, 0, .22, '#e8973a', '#8a4310'); g.fillRect(-.22, -.18, .58, .36); g.fillStyle = dark; g.fillRect(.32, -.13, .14, .26); g.save(); g.translate(.46, 0); P(g, [[0, -.2], [.62, 0], [0, .2]]); g.fillStyle = steel; g.fill(); g.save(); g.clip(); st('#2f373b', .045); const o = on ? (t * 5) % .16 : 0; for (let i = -1; i < 6; i++) { g.beginPath(); g.moveTo(i * .16 + o, -.24); g.lineTo(i * .16 + o + .13, .24); g.stroke(); } g.restore(); g.restore(); break;
     case 'vacuum': g.fillStyle = lin(g, 0, -.2, 0, .2, '#66b0a4', '#1f5550'); g.fillRect(-.25, -.15, .5, .3); P(g, [[.22, -.11], [.72, -.11], [.98, -.3], [.98, .3], [.72, .11], [.22, .11]]); g.fillStyle = steel; g.fill(); g.fillStyle = '#17130f'; E(g, .97, 0, .06, .27); g.fill(); st('#2b2723', .1); g.beginPath(); g.moveTo(-.25, 0); g.quadraticCurveTo(-.5, .28, -.62, -.05); g.stroke(); break;
     case 'brush': g.fillStyle = lin(g, 0, -.1, 0, .1, '#c98f52', '#6a3f1c'); g.fillRect(-.28, -.06, .72, .12); g.fillStyle = steel; g.fillRect(.42, -.12, .14, .24); P(g, [[.55, -.12], [.95, -.2 + (on ? Math.sin(t * 24) * .06 : 0)], [1, .14 + (on ? Math.sin(t * 24) * .06 : 0)], [.55, .12]]); g.fillStyle = lin(g, .55, 0, 1, 0, '#8a6a42', '#f1e2bc'); g.fill(); break;

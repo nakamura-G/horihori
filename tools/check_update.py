@@ -10,7 +10,7 @@ def bump(tag, ver):
     f = os.path.join(site, 'service-worker.js'); s = open(f).read(); open(f, 'w').write(re.sub(r"horihori-v\d+", 'horihori-' + ver, s))
 srv = serve(site, 8791, {'Cache-Control': 'max-age=600'}); res = []
 with sync_playwright() as p:
-    b = launch(p); ctx = b.new_context(viewport={'width': 844, 'height': 390})
+    b = launch(p); ctx = b.new_context(viewport={'width': 390, 'height': 844})
     pg = ctx.new_page(); pg.goto('http://127.0.0.1:8791/index.html'); pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1000)
     res.append(('first', pg.inner_text('#ver'))); bump('UPDATE-A', 'v900'); pg.close()
     pg = ctx.new_page(); pg.goto('http://127.0.0.1:8791/index.html'); pg.wait_for_timeout(3000); res.append(('relaunch 1', pg.inner_text('#ver'))); pg.close()

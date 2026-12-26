@@ -1,5 +1,5 @@
 // 博物館・巨大骨格・発掘率・値段の計算
-import { FINDS, SITES, GIANT_PARTS } from './data.js';
+import { FINDS, GIANT_PARTS } from './data.js';
 export const FIND = Object.fromEntries(FINDS.map(f => [f.id, f]));
 export const TIER = [0, 1, 1.5, 2.2];
 export const keyOf = (site, rule) => site + (rule && rule !== 'none' ? ':' + rule : '');
@@ -7,10 +7,7 @@ export const findValue = (id, integ) => Math.round(FIND[id].v * (.3 + .7 * integ
 export const setDone = (meta, s) => FINDS.filter(f => f.set === s).every(f => meta.museum[f.id]);
 export const setCount = (meta, s) => { const a = FINDS.filter(f => f.set === s); return [a.filter(f => meta.museum[f.id]).length, a.length]; };
 export const boneRate = (meta, site, extra = 0) => Math.min(100, Math.round(((meta.bones[site] || []).length + extra) / GIANT_PARTS * 100));
-export function siteRate(meta, siteId, extra = 0) { // 現場の発掘率（骨格や遺跡60・中継所20・発見12・片付け8）
-  const site = SITES.find(s => s.id === siteId), ls = site.layers, bones = Math.min(1, ((meta.bones[siteId] || []).length + extra) / GIANT_PARTS), camps = Math.min(1, (meta.camps[siteId] || 0) / (ls.length * 2)), pool = FINDS.filter(f => f.l.some(l => ls.includes(l))), found = pool.filter(f => meta.museum[f.id]).length / pool.length, tidy = Math.min(1, (meta.sectors[siteId] || 0) / 60);
-  return Math.floor((bones * 60 + camps * 20 + found * 12 + tidy * 8) * 10) / 10;
-}
+export const siteRate = (meta, site, rule) => Math.floor(((meta.rate || {})[keyOf(site, rule)] || 0) * 1000) / 10; // 発掘率（掘った割合）
 
 // 巨大骨格の形。20の部位を決まった場所に置く（描くのは render 側）。座標は幅1000×高さ420
 export function giantShape(kind) {

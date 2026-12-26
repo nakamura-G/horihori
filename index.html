@@ -5,36 +5,36 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ほりほり深淵">
-<meta name="description" content="掘って、吸って、見つける。オフラインで遊べる地下発掘アクション『9999m ―ほりほり深淵―』">
+<meta name="description" content="なぞって、溜めて、払う。オフラインで遊べる片手の発掘ゲーム『9999m ―ほりほり深淵―』">
 <meta name="theme-color" content="#ffd21f">
 <title>9999m ―ほりほり深淵―</title>
-<meta name="claude:search" content="スマホの横画面で遊ぶ地下発掘アクションゲーム。ドリル・掃除機・ブラシなどの道具で土や砂や氷を掘り、未知の発見物を地上へ持ち帰って解析する。工事現場の標識のような黄色と白の画面で、暗い坑道を掘り進むローグライト。">
+<meta name="claude:search" content="スマホの縦画面・片手で遊ぶ地下発掘ゲーム。親指でなぞり、溜め、払って土や砂や氷を片付け、つるはしを12段階に育てながら地下9999mを目指す。黄色と白の工事現場の標識のような画面。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head><body>
+<div id="app">
 <canvas id="cv" aria-label="発掘画面"></canvas>
 <div id="touch" hidden></div>
 <div id="hud" hidden>
-  <div id="ruler"><div id="rl"></div><i id="r-aim"></i><div id="r-now"><b>0</b><small>m</small></div></div>
-  <div id="goals"></div>
-  <div id="stab" hidden><b>周りの安定度</b><div class="bar"><i></i></div><span></span></div>
-  <button id="b-ret"><em></em><span class="l"><small>地上へ（長押し）</small><b>0</b></span><span class="m">×1.0</span></button>
-  <div id="opens"></div>
-  <button id="b-pause" class="pl" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-  <div id="tools"></div>
-  <button id="b-pil" class="pl"><svg viewBox="0 0 24 24"><path d="M4 4h16M12 4v16M7 20h10M6 4l6 6 6-6"/></svg><b>5</b></button>
-  <button id="b-dash" class="pl" aria-label="ダッシュ"><svg viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M12 5l7 7-7 7"/></svg></button>
-  <button id="b-jump" class="pl" aria-label="ジャンプ"><svg viewBox="0 0 24 24"><path d="M12 21V5M4.500 12.500L12 5l7.500 7.500"/></svg></button>
-  <div id="stM" class="stick"><i></i></div><div id="stA" class="stick"><i></i></div>
+  <div id="top"><div class="r"><p><span id="site"></span><b id="rate">0%</b></p><div class="bar"><i id="rbar"></i></div></div><div class="hv" id="hv"><span>いまの収穫</span><p><b id="gain">0</b><em id="mult">×1.0</em></p></div><button id="b-pause" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="chips"></div>
+  <div id="ruler"><div id="rl"></div><i id="r-aim"></i><i id="r-me"></i><button id="r-now" aria-label="足場へ戻る"><b>0</b>m</button></div>
+  <div id="stab" hidden><b>安定度</b><div class="bar"><i></i></div><span></span></div>
   <div id="combo" hidden></div><div id="toast"></div><div id="card" hidden></div><div id="guide" hidden></div>
+  <div id="modes" hidden></div>
+  <div id="bot">
+    <div id="pick"><canvas width="150" height="138"></canvas><div class="t"><h3></h3><p></p><div class="bar"><i></i></div></div></div>
+    <div id="btns"><button id="b-mode"><canvas width="96" height="96"></canvas><span></span></button><button id="b-pil"><canvas width="96" height="96"></canvas><span>支柱 <b>5</b></span></button><button id="b-ret"><em></em><svg viewBox="0 0 24 24"><path d="M12 21V4M4.500 11.500L12 4l7.500 7.500"/></svg><span>地上へ（長押し）</span></button></div>
+  </div>
 </div>
 <div id="ui"></div>
 <div id="dlg" hidden></div>
-<div id="turn"><div><svg viewBox="0 0 64 64"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M10 46c4 8 14 12 24 10M34 50l2 6-6 4"/></svg><p>横向きにしてください</p><small>発掘は横画面で遊びます</small></div></div>
+<span id="ver">Ver 0.3</span>
+</div>
+<div id="turn"><div><svg viewBox="0 0 64 64"><rect x="8" y="24" width="38" height="20" rx="4"/><path d="M52 40c4-10 0-22-12-26M46 10l-6 4 4 6"/></svg><p>縦向きにしてください</p><small>片手で持って、親指だけで遊べます</small></div></div>
 <div id="err" hidden></div>
-<span id="ver">Ver 0.22</span>
 <script>
 addEventListener('error',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.message||e.type)+(e.filename?' @'+e.filename.split('/').pop()+':'+e.lineno:'')});
 addEventListener('unhandledrejection',function(e){var b=document.getElementById('err');b.hidden=false;b.textContent='エラー: '+(e.reason&&e.reason.message||e.reason)});
